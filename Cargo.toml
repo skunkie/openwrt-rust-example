@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 skunkie
+#
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "example"
+version = "1.0.0"
+edition = "2024"
+description = "Example web service"
+
+[dependencies]
+axum = "0"
+tokio = { version = "1", features = ["full"] }
+
+[[bin]]
+name = "example"
+path = "src/example.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

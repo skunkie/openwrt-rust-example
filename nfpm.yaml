@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 skunkie
+#
+# SPDX-License-Identifier: MIT
+
+# yaml-language-server: $schema=https://nfpm.goreleaser.com/schema.json
+name: example
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: web
+maintainer: example@example.com
+description: Example Rust package
+homepage: https://example.com
+license: MIT
+depends:
+  - libc
+contents:
+  - src: ./dist/bin/example
+    dst: /usr/bin/example
+    file_info:
+      mode: 0755
+  - src: ./files/example.conf
+    dst: /etc/config/example
+    type: config|noreplace
+    file_info:
+      mode: 0644
+  - src: ./files/example.init
+    dst: /etc/init.d/example
+    file_info:
+      mode: 0755

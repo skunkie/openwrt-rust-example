@@ -1,0 +1,97 @@
+# SPDX-FileCopyrightText: 2026 skunkie
+#
+# SPDX-License-Identifier: MIT
+
+name: Build OpenWrt Packages
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    name: Build for ${{ matrix.target }} (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            arch: x86_64
+            cflags: "-O2 -pipe"
+          - target: aarch64-unknown-linux-musl
+            arch: aarch64_cortex-a53
+            cflags: "-O2 -pipe -march=armv8-a+crc"
+          - target: aarch64-unknown-linux-musl
+            arch: aarch64_cortex-a72
+            cflags: "-O2 -pipe -march=armv8-a+crc+crypto"
+          - target: aarch64-unknown-linux-musl
+            arch: aarch64_cortex-a76
+            cflags: "-O2 -pipe -march=armv8.2-a+crc+crypto"
+          - target: aarch64-unknown-linux-musl
+            arch: aarch64_generic
+            cflags: "-O2 -pipe"
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Install Cross
+        run: cargo install cross --git https://github.com/cross-rs/cross
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.25"
+
+      - name: Install nFPM
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.46.3
+          echo "$HOME/go/bin" >> $GITHUB_PATH
+
+      - name: Build Rust binary
+        env:
+          CFLAGS: ${{ matrix.cflags }}
+        run: |
+          mkdir -p dist/bin
+          cross build --target ${{ matrix.target }} --release
+          cp target/${{ matrix.target }}/release/example dist/bin/example
+
+      - name: Build packages
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          nfpm pkg --config nfpm.yaml --packager ipk --target dist/example_${{ matrix.arch }}.ipk
+          nfpm pkg --config nfpm.yaml --packager apk --target dist/example_${{ matrix.arch }}.apk
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.target }}-${{ matrix.arch }}
+          path: dist/*.[ai]pk
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: packages-*
+          merge-multiple: true
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*.[ai]pk
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          make_latest: true
